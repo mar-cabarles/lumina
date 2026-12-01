@@ -1,0 +1,13 @@
+{
+  "name": "eZBai – Lumina Taguibo",
+  "short_name": "eZBai",
+  "description": "Local delivery, rides and services for Lumina–Taguibo.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7faf7",
+  "theme_color": "#176b3a",
+  "icons": [
+    {"src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}
