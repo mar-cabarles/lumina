@@ -64,7 +64,55 @@ function renderLogin(){
  <button class="btn secondary full" style="margin-top:12px" data-action="show-register">${t("register")}</button></section></main>`;
  $("#loginLang").value=db.lang;
 }
-function renderLocation(){return `<div class="location-grid"><div class="field"><label>${t("city")}</label><select id="city"><option>Butuan City</option><option>Cabadbaran City</option></select></div><div class="field"><label>${t("subdivision")}</label><select id="subdivision">${(db.city==="Butuan City"?["Lumina – Taguibo","Camella Homes – Villa Kananga","Polys – Libertad"]:["Poblacion 1","Tolosa Highlands"]).map(x=>`<option ${x===db.subdivision?"selected":""}>${esc(x)}</option>`).join("")}</select></div></div>`}
+
+function renderLocation() {
+  const cities = {
+    "Butuan City": [
+      "Lumina – Taguibo",
+      "Camella Homes – Villa Kananga",
+      "Polys – Libertad"
+    ],
+    "Cabadbaran City": [
+      "Poblacion 1",
+      "Tolosa Highlands"
+    ]
+  };
+
+  const city = cities[db.city] ? db.city : "Butuan City";
+  const subdivisions = cities[city];
+
+  // Make sure the selected subdivision belongs to the selected city.
+  if (!subdivisions.includes(db.subdivision)) {
+    db.subdivision = subdivisions[0];
+  }
+
+  return `
+    <div class="location-grid">
+      <div class="field">
+        <label>${t("city")}</label>
+        <select id="city">
+          ${Object.keys(cities).map(c => `
+            <option value="${esc(c)}" ${c === city ? "selected" : ""}>
+              ${esc(c)}
+            </option>
+          `).join("")}
+        </select>
+      </div>
+
+      <div class="field">
+        <label>${t("subdivision")}</label>
+        <select id="subdivision">
+          ${subdivisions.map(x => `
+            <option value="${esc(x)}" ${x === db.subdivision ? "selected" : ""}>
+              ${esc(x)}
+            </option>
+          `).join("")}
+        </select>
+      </div>
+    </div>
+  `;
+}
+
 function renderNav(){let items=user().role==="Admin"?[["orders","📦",t("orders")],["catalog","🛍",t("catalog")],["services","🛺",t("help")],["users","👥",t("directory")],["alerts","🔔",t("alerts")]]:user().role==="Supplier"?[["dashboard","⌂","Home"],["listings","📦",t("listings")],["assigned","📋",t("ordersToPack")]]:[["shop","⌕",t("shop")],["rides","🛺",t("rides")],["help","☷",t("help")],["orders","▤",t("orders")],["account","♙",t("account")]];return `<nav class="bottom-nav">${items.map(([v,ic,l])=>`<button class="nav-item ${view===v?"active":""}" data-view="${v}"><span>${ic}</span>${l}</button>`).join("")}</nav>`}
 function renderPage(){if(user().role==="Admin")return renderAdmin();if(user().role==="Supplier")return renderSupplier();switch(view){case"rides":return renderRides();case"help":return renderHelp();case"orders":return renderOrders();case"account":return renderAccount();default:return renderShop()}}
 function renderShop(){let q=(window.shopQuery||"").toLowerCase(),cat=window.shopCat||"All";let list=products().filter(p=>(cat==="All"||p.category===cat)&&[productName(p),p.supplierName,p.description.en].join(" ").toLowerCase().includes(q));return `<section class="hero"><h2>Order from your community.</h2><p>One combined shopping bag from suppliers in your selected subdivision. eZBai Admin coordinates collection, delivery and COD payment.</p></section>
@@ -134,13 +182,85 @@ document.addEventListener("submit",e=>{
  if(e.target.id==="helpForm"){let r={id:id("EZH"),customerId:user().id,customerName:user().name,type:d.type,detail:`Phase ${d.phase}, Block ${d.block}, Lot ${d.lot} · Bill ${d.amount||"N/A"} · Due ${d.due||"N/A"} · Fee ₱50 · ${d.notes}`,status:"New"};db.requests.unshift(r);notify("New Service Request",r.detail,"services");save();render();toast(t("success"));return}
  if(e.target.id==="productForm"){let p={id:id("PROD"),supplierId:user().id,supplierName:user().name,city:db.city,subdivision:db.subdivision,emoji:"📦",name:{en:d.name,tl:d.name,ceb:d.name},description:{en:d.description,tl:d.description,ceb:d.description},category:d.category,unit:d.unit||"unit",approvalStatus:"Pending Approval",variations:[{id:id("VAR"),label:d.variation,price:+d.price,stock:+d.stock,status:+d.stock>0?"Available":"Out of Stock"}]};db.products.unshift(p);notify("New Product Submitted",p.name.en+" — waiting for approval","catalog");save();modal=null;view="listings";render();toast("Product submitted for Admin approval");return}
 });
-document.addEventListener("change",e=>{
- if(e.target.id==="city"){db.city=e.target.value;db.subdivision=db.city==="Butuan City"?"Lumina – Taguibo":"Poblacion 1";db.bag=[];save();render();return}
- if(e.target.id==="subdivision"){if(db.bag.length&&!confirm("Switch subdivision and clear your bag?")){render();return}db.subdivision=e.target.value;db.bag=[];save();render();return}
- if(e.target.id==="language"||e.target.id==="loginLang"){db.lang=e.target.value;save();render();return}
- if(e.target.name==="payment"){let gc=e.target.value===t("gcash"),change=e.target.value===t("change");$("#gcashField").hidden=!gc;$("#cashField").hidden=!change;let input=$('#cashField input');if(input)input.required=change;let ref=$('#gcashField input');if(ref)ref.required=gc}
- if(e.target.dataset.orderStatus){let o=db.orders.find(x=>x.id===e.target.dataset.orderStatus);o.status=e.target.value;save();toast("Order status updated")}
+
+document.addEventListener("change", e => {
+  if (e.target.id === "city") {
+    const cities = {
+      "Butuan City": [
+        "Lumina – Taguibo",
+        "Camella Homes – Villa Kananga",
+        "Polys – Libertad"
+      ],
+      "Cabadbaran City": [
+        "Poblacion 1",
+        "Tolosa Highlands"
+      ]
+    };
+
+    const newCity = e.target.value;
+    const newSubdivisions = cities[newCity] || [];
+
+    if (db.bag.length && !confirm("Switch city and clear your bag?")) {
+      render();
+      return;
+    }
+
+    db.city = newCity;
+
+    if (!newSubdivisions.includes(db.subdivision)) {
+      db.subdivision = newSubdivisions[0] || "";
+    }
+
+    db.bag = [];
+    save();
+    render();
+    return;
+  }
+
+  if (e.target.id === "subdivision") {
+    if (db.bag.length && !confirm("Switch subdivision and clear your bag?")) {
+      render();
+      return;
+    }
+
+    db.subdivision = e.target.value;
+    db.bag = [];
+    save();
+    render();
+    return;
+  }
+
+  if (e.target.id === "language" || e.target.id === "loginLang") {
+    db.lang = e.target.value;
+    save();
+    render();
+    return;
+  }
+
+  if (e.target.name === "payment") {
+    let gc = e.target.value === t("gcash");
+    let change = e.target.value === t("change");
+
+    $("#gcashField").hidden = !gc;
+    $("#cashField").hidden = !change;
+
+    let input = $("#cashField input");
+    if (input) input.required = change;
+
+    let ref = $("#gcashField input");
+    if (ref) ref.required = gc;
+  }
+
+  if (e.target.dataset.orderStatus) {
+    let o = db.orders.find(x => x.id === e.target.dataset.orderStatus);
+    if (o) {
+      o.status = e.target.value;
+      save();
+      toast("Order status updated");
+    }
+  }
 });
+
 document.addEventListener("input",e=>{if(e.target.id==="search"){window.shopQuery=e.target.value;let pos=e.target.selectionStart;render();let n=$("#search");n.focus();n.setSelectionRange(pos,pos)}});
 if("serviceWorker" in navigator && location.protocol!=="file:"){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(err=>console.warn("PWA worker:",err)))}
 render();
