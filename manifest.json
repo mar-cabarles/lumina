@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "eZBai \u2014 Online Order",
+  "short_name": "eZBai",
+  "description": "Community marketplace and services for Lumina\u2013Taguibo.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f8f7",
+  "theme_color": "#087f5b",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
